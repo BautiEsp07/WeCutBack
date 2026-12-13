@@ -1,0 +1,18 @@
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.AspNetCore.Components.Authorization;
+using WeCutBack.Web;
+using WeCutBack.Web.Authentication;
+using WeCutBack.Web.Services;
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = new System.Globalization.CultureInfo("es-UY");
+System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = new System.Globalization.CultureInfo("es-UY");
+var builder = WebAssemblyHostBuilder.CreateDefault(args);
+builder.RootComponents.Add<App>("#app");
+builder.RootComponents.Add<HeadOutlet>("head::after");
+builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.Configuration["ApiUrl"] ?? "http://localhost:5100") });
+builder.Services.AddAuthorizationCore();
+builder.Services.AddScoped<Sesion>();
+builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<Sesion>());
+builder.Services.AddScoped<ApiService>();
+builder.Services.AddScoped<CarritoService>();
+await builder.Build().RunAsync();

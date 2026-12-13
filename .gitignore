@@ -1,0 +1,6 @@
+**/bin/
+**/obj/
+.vs/
+src/WeCutBack.Api/wwwroot/uploads/
+*.user
+*.log

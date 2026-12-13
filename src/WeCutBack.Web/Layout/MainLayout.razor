@@ -1,0 +1,36 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject Sesion Sesion
+@inject NavigationManager Nav
+<header class="site-header"><a class="brand" href="/">WE CUT BACK<span>BARBERÍA</span></a>
+<button type="button" class="menu-toggle" aria-expanded="@(MenuAbierto ? "true" : "false")" aria-controls="navegacion" @onclick="()=>MenuAbierto=!MenuAbierto">@(MenuAbierto ? "Cerrar" : "Menú") <span aria-hidden="true">@(MenuAbierto ? "×" : "☰")</span></button>
+<nav id="navegacion" class="@(MenuAbierto ? "is-open" : "")" aria-label="Navegación principal" @onkeydown="TeclaMenu">
+<NavLink href="/" Match="NavLinkMatch.All">Inicio</NavLink>
+<NavLink href="/reservar">Agenda tu turno</NavLink>
+<NavLink href="/productos">Productos</NavLink>
+<NavLink href="/carrito">Carrito</NavLink>
+<AuthorizeView><Authorized>
+<details><summary>Mi cuenta</summary><div class="dropdown">
+<NavLink href="/mis-turnos">Mis turnos</NavLink><NavLink href="/compras">Mis compras</NavLink><NavLink href="/perfil">Mi perfil</NavLink>
+<button class="link" @onclick="Salir">Cerrar sesión</button></div></details>
+</Authorized><NotAuthorized><NavLink href="/login">Ingresar</NavLink></NotAuthorized></AuthorizeView>
+<AuthorizeView Roles="Barbero,Administrador" Context="profesional"><Authorized>
+<details><summary>Agenda profesional</summary><div class="dropdown"><NavLink href="/agenda">Mi agenda</NavLink><NavLink href="/horarios">Mis horarios</NavLink><NavLink href="/configuracion">Servicios y duración</NavLink></div></details>
+</Authorized></AuthorizeView>
+<AuthorizeView Roles="Administrador" Context="admin"><Authorized><NavLink href="/admin">Administración</NavLink></Authorized></AuthorizeView>
+</nav></header>
+<main class="site-main @(EsInicio ? "home-main" : "")">@Body</main>
+<footer><span>We Cut Back</span><span>Precios en pesos uruguayos · Pago y retiro en el local</span></footer>
+@code {
+    private bool MenuAbierto;
+    private bool EsInicio => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Length == 0;
+    protected override void OnInitialized() => Nav.LocationChanged += CambiarRuta;
+    private void CambiarRuta(object? sender, LocationChangedEventArgs args)
+    {
+        MenuAbierto = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+    private void TeclaMenu(KeyboardEventArgs e) { if (e.Key == "Escape") MenuAbierto = false; }
+    private async Task Salir() { await Sesion.GuardarAsync(null); Nav.NavigateTo("/"); }
+    public void Dispose() => Nav.LocationChanged -= CambiarRuta;
+}
