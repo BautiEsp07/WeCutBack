@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Usuario>().ToTable("Usuarios");
         b.Entity<Barbero>().ToTable("Barberos");
         b.Entity<HorarioBarbero>().ToTable("HorariosBarbero");
+        b.Entity<ExcepcionBarbero>().ToTable("ExcepcionesBarbero");
         b.Entity<Servicio>().ToTable("Servicios");
         b.Entity<BarberoServicio>().ToTable("BarberoServicios");
         b.Entity<Turno>().ToTable("Turnos");
@@ -32,6 +33,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Barbero>().Property(x => x.FotoUrl).HasMaxLength(1000);
         b.Entity<Barbero>().HasIndex(x => x.UsuarioId).IsUnique();
         b.Entity<HorarioBarbero>().HasIndex(x => new { x.BarberoId, x.DiaSemana }).IsUnique();
+        b.Entity<ExcepcionBarbero>().HasIndex(x => new { x.BarberoId, x.Fecha }).IsUnique();
         b.Entity<Servicio>().Property(x => x.Nombre).HasMaxLength(100);
         b.Entity<Servicio>().Property(x => x.Descripcion).HasMaxLength(500);
         b.Entity<Servicio>().HasIndex(x => x.Nombre).IsUnique();
@@ -52,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Usuario>().HasOne<Rol>().WithMany().HasForeignKey(x => x.RolId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<Barbero>().HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<HorarioBarbero>().HasOne<Barbero>().WithMany().HasForeignKey(x => x.BarberoId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ExcepcionBarbero>().HasOne<Barbero>().WithMany().HasForeignKey(x => x.BarberoId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<BarberoServicio>().HasOne<Barbero>().WithMany().HasForeignKey(x => x.BarberoId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<BarberoServicio>().HasOne<Servicio>().WithMany().HasForeignKey(x => x.ServicioId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<Turno>().HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.NoAction);

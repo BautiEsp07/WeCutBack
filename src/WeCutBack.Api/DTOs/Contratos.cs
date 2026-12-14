@@ -13,7 +13,7 @@ public class PerfilDto { [Required, MaxLength(150)] public string Nombre { get; 
 public class CrearTurnoDto { public int BarberoId { get; set; } public DateTime Inicio { get; set; } public int[] Servicios { get; set; } = []; public int? UsuarioId { get; set; } }
 public record ServicioTurnoDto(string Nombre, int Duracion, decimal Precio);
 public record TurnoDto(int Id, int UsuarioId, int BarberoId, DateTime Inicio, DateTime Fin, string NombreCliente, string NombreBarbero, string Estado, decimal Total, List<ServicioTurnoDto> Servicios);
-public record DisponibilidadDto(List<DateTime> Horarios, int Duracion, decimal Total);
+public record DisponibilidadDto(List<DateTime> Horarios, int Duracion, decimal Total, string? Aviso = null);
 public class ServicioDto
 {
     public int Id { get; set; }

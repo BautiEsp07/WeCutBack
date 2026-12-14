@@ -24,10 +24,10 @@
 }
 @if(Paso==3){
 <h2>Fecha y horario</h2>
-<label class="narrow">Fecha<InputDate @bind-Value="Fecha" @bind-Value:after="CargarHorarios" min="@DateTime.UtcNow.AddHours(-3).ToString("yyyy-MM-dd")"/></label>
+<label class="narrow">Fecha<InputDate @bind-Value="Fecha" @bind-Value:after="CargarHorarios" disabled="@Ocupado" min="@DateTime.UtcNow.AddHours(-3).ToString("yyyy-MM-dd")"/></label>
 <p>@Barberos.SingleOrDefault(x=>x.Id==BarberoId)?.Nombre · @Disponibilidad?.Duracion minutos · UYU @Disponibilidad?.Total.ToString("N2")</p>
 <div class="slots">@foreach(var hora in Disponibilidad?.Horarios??[]){<button class="@(Inicio==hora?"selected":"secondary")" @onclick="()=>Inicio=hora">@hora.ToString("HH:mm")</button>}</div>
-@if(!Ocupado&&Disponibilidad?.Horarios.Count==0){<p>No hay horarios disponibles para esta fecha.</p>}
+@if(!Ocupado&&Disponibilidad?.Horarios.Count==0){<p role="status">@(Disponibilidad.Aviso ?? "No hay horarios disponibles para esta fecha.")</p>}
 <div class="actions"><button class="secondary" @onclick="()=>Paso=2">← Barberos</button><button disabled="@(Inicio is null||Ocupado)" @onclick="Confirmar">Confirmar turno</button></div>
 }
 @if(Confirmado is not null){
@@ -48,7 +48,7 @@ int Duracion(BarberoDto b)=>Servicios.Where(s=>Seleccionados.Contains(s.Id)).Sum
 void ElegirBarbero(BarberoDto b){BarberoId=b.Id;Inicio=null;}
 async Task Siguiente(){Paso=3;await CargarHorarios();}
 Task CargarHorarios()=>Ejecutar(LeerHorarios);
-async Task LeerHorarios(){Inicio=null;Disponibilidad=await Api.Get<DisponibilidadDto>($"api/turnos/disponibilidad?barberoId={BarberoId}&fecha={Fecha:yyyy-MM-dd}&"+string.Join("&",Seleccionados.Select(x=>"servicios="+x)));}
+async Task LeerHorarios(){Inicio=null;Disponibilidad=null;Disponibilidad=await Api.Get<DisponibilidadDto>($"api/turnos/disponibilidad?barberoId={BarberoId}&fecha={Fecha:yyyy-MM-dd}&"+string.Join("&",Seleccionados.Select(x=>"servicios="+x)));}
 Task Confirmar()=>Ejecutar(async()=>{
 try{Confirmado=await Api.Post<TurnoDto>("api/turnos",new CrearTurnoDto{BarberoId=BarberoId,Inicio=Inicio!.Value,Servicios=Seleccionados.ToArray(),UsuarioId=ClienteId==0?null:ClienteId});await LeerHorarios();}
 catch(HttpRequestException ex)when(ex.StatusCode==System.Net.HttpStatusCode.Conflict){await LeerHorarios();throw;}

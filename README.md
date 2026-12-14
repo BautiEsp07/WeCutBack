@@ -14,6 +14,8 @@ sqlcmd -S ".\SQLEXPRESS" -E -C -I -b -i database/WeCutBack.sql
 
 También puede ejecutarse el archivo desde SSMS. El usuario SQL necesita permisos para crear la base. El script contiene todas las tablas, restricciones y datos iniciales. No hay EnsureCreated ni migraciones automáticas.
 
+Para agregar las excepciones de horarios a una base que ya existe, ejecutar `database/AgregarExcepcionesHorarios.sql` en esa misma instancia. El script agrega la tabla necesaria y se puede repetir. Las instalaciones nuevas con `database/WeCutBack.sql` ya la incluyen.
+
 Desde la raíz de la solución:
 
 ```powershell
@@ -28,6 +30,8 @@ dotnet run
 ```
 
 El proyecto iniciador WeCutBack.csproj ejecuta la API y la web, muestra sus mensajes y detiene ambos servidores con Ctrl+C. Detecta los puertos ocupados para evitar iniciar copias. La lógica de negocio y los dos proyectos originales siguen separados.
+
+En Windows también se puede iniciar desde PowerShell con `./Iniciar.cmd` o abriendo `Iniciar.cmd` con doble clic. Este archivo busca .NET en su carpeta de instalación aunque la terminal conserve el PATH anterior. Mantener su ventana abierta durante el uso y detener la aplicación con Ctrl+C antes de volver a iniciarla. La configuración de VS Code agrega .NET al PATH de las nuevas terminales de este proyecto.
 
 También se pueden iniciar individualmente en dos terminales de VS Code:
 
@@ -117,7 +121,7 @@ src/
     Repositories/IRepository.cs, Repository.cs
     DTOs/Contratos.cs
     Models/
-      Rol.cs, Usuario.cs, Barbero.cs, HorarioBarbero.cs
+      Rol.cs, Usuario.cs, Barbero.cs, HorarioBarbero.cs, ExcepcionBarbero.cs
       Servicio.cs, BarberoServicio.cs, Turno.cs, TurnoServicio.cs
       Producto.cs, Pedido.cs, PedidoDetalle.cs, ImagenInicio.cs
     Data/AppDbContext.cs
@@ -160,7 +164,7 @@ Los archivos originales WeCutBack.sql y README_WeCutBack.md de la raíz se conse
 | ArchivoController | Adaptador de carga: firma, tamaño y almacenamiento de archivos; no usa EF. |
 | UsuarioService | PasswordHasher, JWT, registro exclusivo Cliente y perfil. |
 | TurnoService | Algoritmo de disponibilidad, transacciones, historial y permisos de turnos. |
-| BarberoService | Cuenta profesional, seis jornadas, configuración y protección de reservas. |
+| BarberoService | Cuenta profesional, seis jornadas, excepciones por fecha, configuración y protección de reservas. |
 | CatalogoService | Catálogo, DTO, URL de imágenes y coordinación con bloqueos. |
 | PedidoService | Importes SQL, control de stock, transacciones y cancelación idempotente. |
 | Reglas | Hora de Montevideo, validación de intervalos y URL. |
@@ -206,6 +210,7 @@ erDiagram
  Roles ||--o{ Usuarios : clasifica
  Usuarios ||--o| Barberos : profesional
  Barberos ||--|{ HorariosBarbero : trabaja
+ Barberos ||--o{ ExcepcionesBarbero : exceptua
  Barberos ||--o{ BarberoServicios : ofrece
  Servicios ||--o{ BarberoServicios : configura
  Usuarios ||--o{ Turnos : reserva
@@ -284,6 +289,8 @@ Cancelar cambia Estado sin borrar. Un cliente solo cancela su turno futuro. Admi
 
 GuardarHorariosAsync valida seis días únicos, lunes a viernes activos, apertura anterior a cierre y minutos completos. Consulta los turnos futuros confirmados dentro del bloqueo y rechaza cambios que los dejen fuera. ConfigurarAsync modifica únicamente la configuración de nuevas reservas.
 
+En Agenda profesional → Mis horarios, la opción Excepciones aparece debajo del sábado. El barbero marca o desmarca fechas en el calendario y pulsa Guardar excepciones. Esas fechas se guardan por barbero en SQL, sin cambiar la jornada semanal. Un cliente que elija una fecha marcada recibe el aviso de que el barbero no puede trabajar ese día y no obtiene horarios. La API también rechaza reservas directas en esas fechas. Una fecha con turnos futuros confirmados requiere resolverlos antes de bloquearla; el guardado comparte el bloqueo de reservas para evitar carreras.
+
 ## 8. Productos, carrito y pedidos
 
 Productos muestra tarjetas y Producto el detalle, cantidad y stock. CarritoService conserva la selección en localStorage. No sustituye la base de datos: un pedido solo existe después del POST exitoso.
@@ -304,11 +311,13 @@ Entregado significa que el administrador verificó pago y retiro en el local. No
 
 El inicio se rediseñó con una portada de gran formato, galería editorial y una sección breve de servicios. La referencia de dirección visual fue https://www.tesla.com/es_uy; se utilizaron únicamente las fotografías propias de la barbería. Los precios y duraciones se consultan en la API.
 
-El menú se compacta en pantallas pequeñas. El carrusel permite flechas, miniaturas, teclado y deslizamiento táctil. El módulo `wwwroot/js/home.js` usa IntersectionObserver para animaciones de entrada, desconecta sus observadores al salir de la página y mantiene el contenido visible si JavaScript no puede inicializarse. Las animaciones respetan `prefers-reduced-motion`; no hay reproducción automática ni desplazamiento forzado.
+El menú se compacta en pantallas pequeñas. El carrusel avanza automáticamente cada cinco segundos y permite flechas, teclado y deslizamiento táctil. Al avanzar o retroceder manualmente, los cinco segundos vuelven a empezar. El módulo `wwwroot/js/home.js` usa IntersectionObserver para animaciones de entrada, desconecta sus observadores al salir de la página y mantiene el contenido visible si JavaScript no puede inicializarse. Las animaciones de entrada respetan `prefers-reduced-motion`; no hay desplazamiento forzado.
 
-La galería obtiene ImagenesInicio desde API, ordenadas y filtradas por Activo. La primera fotografía es la principal de la portada; las restantes se muestran debajo en CarruselFotos, con flechas circulares, miniaturas, contador y navegación mediante las flechas del teclado. No hay avance automático. El administrador puede reemplazar, ordenar, ocultar y agregar imágenes sin cambiar código.
+La galería obtiene ImagenesInicio desde API, ordenadas y filtradas por Activo. La primera fotografía es la principal de la portada; las restantes se muestran debajo en CarruselFotos, con una fotografía a la vez, flechas circulares, contador y navegación automática cada cinco segundos. El temporizador se detiene al salir de la página. El administrador puede reemplazar, ordenar, ocultar y agregar imágenes sin cambiar código.
 
 Se incorporaron las cinco fotografías proporcionadas el 13/12/2026, copiadas sin modificar a `WeCutBack.Api/wwwroot/images/cortes`. La foto 2 tiene orden 0 y aparece como principal; las fotos 1, 3, 4 y 5 forman el carrusel. Para cambiar la principal, asignar a otra fotografía el menor valor de Orden desde Administración → Imágenes de inicio.
+
+Las fotografías de pomada capilar, peine profesional y cera mate se guardan en `WeCutBack.Api/wwwroot/images/productos` y se muestran completas tanto en el catálogo como en el detalle. Para una base existente, `database/ActualizarFotosProductos.sql` asigna las tres imágenes. Las instalaciones nuevas ya tienen esas rutas en `database/WeCutBack.sql`.
 
 `database/WeCutBack.sql` incluye estas referencias para instalaciones nuevas. Para una base ya instalada, `database/ActualizarGaleria.sql` incorpora las cinco fotos sin duplicarlas y oculta la ilustración provisional, sin eliminarla. Esta actualización ya se aplicó en esta computadora. Las imágenes originales del Escritorio se conservaron.
 

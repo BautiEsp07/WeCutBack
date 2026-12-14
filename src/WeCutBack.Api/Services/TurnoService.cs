@@ -20,6 +20,9 @@ public class TurnoService(IRepository repo) : ITurnoService
         var detalles = await ServiciosAsync(barberoId, servicios);
         int duracion = detalles.Sum(x => x.Duracion);
         var resultado = new DisponibilidadDto([], duracion, detalles.Sum(x => x.Precio));
+        var fechaExcepcion = DateOnly.FromDateTime(fecha);
+        if ((await repo.ListarAsync<ExcepcionBarbero>(x => x.BarberoId == barberoId && x.Fecha == fechaExcepcion)).Count > 0)
+            return resultado with { Aviso = "El barbero no puede trabajar ese día. Elegí otra fecha." };
         var dia = (byte)(fecha.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)fecha.DayOfWeek);
         var h = (await repo.ListarAsync<HorarioBarbero>(x => x.BarberoId == barberoId && x.DiaSemana == dia && x.Activo)).SingleOrDefault();
         if (h is null || fecha.Date < Reglas.Ahora.Date) return resultado;
@@ -39,7 +42,7 @@ public class TurnoService(IRepository repo) : ITurnoService
         await repo.BloquearAsync("WeCutBack:CatalogoServicios");
         await repo.BloquearAsync("WeCutBack:Barbero:" + dto.BarberoId);
         var d = await DisponibilidadAsync(dto.BarberoId, dto.Inicio.Date, dto.Servicios);
-        if (!d.Horarios.Contains(dto.Inicio)) throw new ConflictoException("El horario dejó de estar disponible. Seleccione otro.");
+        if (!d.Horarios.Contains(dto.Inicio)) throw new ConflictoException(d.Aviso ?? "El horario dejó de estar disponible. Seleccione otro.");
         if (dto.UsuarioId.HasValue && !admin && dto.UsuarioId != usuarioId) throw new AccesoException();
         var cliente = await repo.ObtenerAsync<Usuario>(admin ? dto.UsuarioId ?? usuarioId : usuarioId);
         Reglas.Validar(cliente.Activo, "Cliente inactivo.");

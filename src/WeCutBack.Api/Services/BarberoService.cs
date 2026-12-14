@@ -35,6 +35,33 @@ public class BarberoService(IRepository repo) : IBarberoService
         foreach (var h in await repo.ListarAsync<HorarioBarbero>(x => x.BarberoId == id)) { var d = horarios.Single(x => x.DiaSemana == h.DiaSemana); h.HoraInicio = d.HoraInicio; h.HoraFin = d.HoraFin; h.Activo = d.Activo; }
         await repo.GuardarAsync(); await tx.CommitAsync();
     }
+    public async Task<List<DateOnly>> ExcepcionesAsync(int id, int actor, bool admin)
+    {
+        await AutorizarAsync(id, actor, admin);
+        var hoy = DateOnly.FromDateTime(Reglas.Ahora);
+        return (await repo.ListarAsync<ExcepcionBarbero>(x => x.BarberoId == id && x.Fecha >= hoy))
+            .Select(x => x.Fecha).Order().ToList();
+    }
+    public async Task GuardarExcepcionesAsync(int id, int actor, bool admin, List<DateOnly> fechas)
+    {
+        var ahora = Reglas.Ahora;
+        var hoy = DateOnly.FromDateTime(ahora);
+        Reglas.Validar(fechas.Count == fechas.Distinct().Count(), "No repita fechas de excepción.");
+        Reglas.Validar(fechas.All(x => x >= hoy), "Las excepciones deben ser para hoy o una fecha futura.");
+        await using var tx = await repo.TransaccionAsync();
+        await repo.BloquearAsync("WeCutBack:Barbero:" + id);
+        await AutorizarAsync(id, actor, admin);
+        var existentes = await repo.ListarAsync<ExcepcionBarbero>(x => x.BarberoId == id && x.Fecha >= hoy);
+        var nuevas = fechas.Except(existentes.Select(x => x.Fecha)).ToHashSet();
+        var turnos = await repo.ListarAsync<Turno>(x => x.BarberoId == id && x.Estado == "Confirmado" && x.Fin > ahora);
+        var conflicto = turnos.FirstOrDefault(x => nuevas.Contains(DateOnly.FromDateTime(x.Inicio)));
+        if (conflicto is not null)
+            throw new ConflictoException($"El {conflicto.Inicio:dd/MM/yyyy} tiene turnos confirmados. Resolvelos antes de marcar una excepción.");
+        foreach (var existente in existentes.Where(x => !fechas.Contains(x.Fecha))) repo.Eliminar(existente);
+        foreach (var fecha in nuevas) repo.Agregar(new ExcepcionBarbero { BarberoId = id, Fecha = fecha });
+        await repo.GuardarAsync();
+        await tx.CommitAsync();
+    }
     public async Task ConfigurarAsync(int id, int actor, bool admin, ConfiguracionDto dto)
     {
         Reglas.Duracion(dto.IntervaloTurnosMinutos, 240);

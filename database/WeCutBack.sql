@@ -61,6 +61,12 @@ CREATE TABLE dbo.HorariosBarbero (
     CONSTRAINT CK_Horario_Activo CHECK (DiaSemana=6 OR Activo=1),
     CONSTRAINT CK_Horario_Rango CHECK (HoraInicio < HoraFin AND DATEPART(SECOND,HoraInicio)=0 AND DATEPART(SECOND,HoraFin)=0)
 );
+CREATE TABLE dbo.ExcepcionesBarbero (
+    Id int IDENTITY PRIMARY KEY,
+    BarberoId int NOT NULL REFERENCES dbo.Barberos(Id),
+    Fecha date NOT NULL,
+    CONSTRAINT UQ_ExcepcionesBarbero_Fecha UNIQUE (BarberoId,Fecha)
+);
 CREATE TABLE dbo.Servicios (
     Id int IDENTITY PRIMARY KEY,
     Nombre nvarchar(100) NOT NULL UNIQUE,
@@ -173,9 +179,9 @@ INSERT dbo.BarberoServicios(BarberoId,ServicioId,DuracionMinutos)
 SELECT b.Id,s.Id,CASE WHEN u.Email=N'Joel@gmail.com' AND s.Nombre=N'Corte de cabello' THEN 60 ELSE NULL END
 FROM dbo.Barberos b JOIN dbo.Usuarios u ON u.Id=b.UsuarioId CROSS JOIN dbo.Servicios s;
 INSERT dbo.Productos(Nombre,Descripcion,Precio,Stock,ImagenUrl) VALUES
-(N'Cera mate',N'Cera de fijación media y acabado mate.',450,15,NULL),
-(N'Peine profesional',N'Peine para uso diario.',180,20,NULL),
-(N'Pomada capilar',N'Pomada para peinar y dar forma.',520,10,NULL);
+(N'Cera mate',N'Cera de fijación media y acabado mate.',450,15,N'/images/productos/cera-mate.jpeg'),
+(N'Peine profesional',N'Peine para uso diario.',180,20,N'/images/productos/peine-profesional.jpeg'),
+(N'Pomada capilar',N'Pomada para peinar y dar forma.',520,10,N'/images/productos/pomada-capilar.jpeg');
 -- No se inventan fotografías reales de los barberos. Cargar imágenes desde el panel de administración.
 INSERT dbo.ImagenesInicio(ImagenUrl,TextoAlternativo,Orden) VALUES
 (N'/images/cortes/corte-2.jpeg',N'Degradado lateral con textura y reflejos claros',0),
